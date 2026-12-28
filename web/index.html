@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>带钢表面质检</title>
+<style>
+  :root{
+    --bg:#f5f5f7;
+    --surface:rgba(255,255,255,.82);
+    --surface-solid:#fff;
+    --ink:#1d1d1f;
+    --secondary:#6e6e73;
+    --tertiary:#86868b;
+    --line:rgba(29,29,31,.10);
+    --line-strong:rgba(29,29,31,.16);
+    --blue:#0071e3;
+    --blue-hover:#0077ed;
+    --black:#111113;
+    --shadow:0 28px 80px rgba(0,0,0,.09),0 2px 8px rgba(0,0,0,.04);
+    --radius:30px;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{
+    margin:0;min-height:100vh;color:var(--ink);background:
+      radial-gradient(circle at 13% 15%,rgba(0,113,227,.10),transparent 27rem),
+      radial-gradient(circle at 91% 8%,rgba(118,118,128,.10),transparent 24rem),
+      var(--bg);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",
+      "PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  button,select,input{font:inherit}
+  button{color:inherit}
+  [hidden]{display:none!important}
+
+  .topbar{
+    position:sticky;top:0;z-index:20;height:64px;padding:0 max(28px,calc((100vw - 1320px)/2));
+    display:flex;align-items:center;justify-content:space-between;
+    background:rgba(245,245,247,.78);border-bottom:1px solid rgba(0,0,0,.06);
+    backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{
+    width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#2c2c2e,#000);box-shadow:0 5px 14px rgba(0,0,0,.2);
+  }
+  .logo svg{width:19px;height:19px}
+  .brand-name{font-size:17px;font-weight:650;letter-spacing:-.025em}
+  .brand-sub{margin-left:15px;padding-left:15px;border-left:1px solid var(--line-strong);
+    color:var(--secondary);font-size:13px}
+  .service{display:flex;align-items:center;gap:9px;color:var(--secondary);font-size:13px}
+  .service-dot{width:7px;height:7px;border-radius:50%;background:#a1a1a6;box-shadow:0 0 0 4px rgba(142,142,147,.12)}
+  .service-dot.on{background:#34c759;box-shadow:0 0 0 4px rgba(52,199,89,.13)}
+
+  .workspace{
+    width:min(1320px,calc(100% - 40px));margin:0 auto;padding:34px 0 48px;
+    display:grid;grid-template-columns:430px minmax(0,1fr);gap:24px;align-items:stretch;
+  }
+  .surface{
+    position:relative;background:var(--surface);border:1px solid rgba(255,255,255,.9);
+    border-radius:var(--radius);box-shadow:var(--shadow);
+    backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);
+  }
+  .controls{padding:34px}
+  .eyebrow{display:block;color:var(--blue);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+  h1,h2,h3,p{margin-top:0}
+  .controls h1{font-size:36px;line-height:1.12;letter-spacing:-.045em;margin:9px 0 12px;font-weight:700}
+  .intro{color:var(--secondary);font-size:14px;line-height:1.65;margin-bottom:28px;max-width:330px}
+  .block-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .block-title label{font-size:13px;font-weight:650}
+  .block-title span{color:var(--tertiary);font-size:12px}
+
+  #drop{
+    height:208px;border:1px solid rgba(0,0,0,.09);border-radius:22px;position:relative;overflow:hidden;
+    background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(242,242,245,.82));
+    display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center;
+    transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease;
+  }
+  #drop:hover,#drop.hover{
+    transform:translateY(-2px);border-color:rgba(0,113,227,.38);
+    box-shadow:0 14px 32px rgba(0,113,227,.10);
+  }
+  #drop .placeholder{pointer-events:none;display:flex;flex-direction:column;align-items:center}
+  .upload-icon{
+    width:54px;height:54px;border-radius:50%;display:grid;place-items:center;margin-bottom:12px;
+    color:#fff;background:linear-gradient(145deg,#252527,#050506);box-shadow:0 10px 24px rgba(0,0,0,.17);
+  }
+  .upload-icon svg{width:24px;height:24px}
+  .upload-copy{font-size:15px;font-weight:600;letter-spacing:-.01em}
+  .upload-types{color:var(--tertiary);font-size:11px;margin-top:5px;letter-spacing:.05em}
+  #preview{display:none;width:100%;height:100%;object-fit:contain;background:#111}
+  #drop.has-img{border-color:#1d1d1f;background:#111}
+  #drop.has-img .placeholder{display:none}
+  #drop.has-img #preview{display:block}
+  .file-meta{min-height:20px;padding:8px 6px 0;color:var(--secondary);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .sample-section{margin-top:18px}
+  .samples{display:flex;flex-wrap:wrap;gap:7px}
+  .sample{
+    border:1px solid var(--line);background:rgba(255,255,255,.7);border-radius:999px;
+    padding:7px 13px;font-size:12px;cursor:pointer;transition:.18s ease;
+  }
+  .sample:hover{border-color:rgba(0,113,227,.3);color:var(--blue);background:#fff}
+  .sample.on{border-color:var(--ink);background:var(--ink);color:#fff;box-shadow:0 5px 14px rgba(0,0,0,.13)}
+
+  .parameters{margin-top:24px;border-top:1px solid var(--line)}
+  .param-row{
+    min-height:55px;display:flex;align-items:center;justify-content:space-between;gap:18px;
+    border-bottom:1px solid var(--line);
+  }
+  .param-row label{font-size:13px;font-weight:550}
+  .param-row select{
+    width:220px;border:0;outline:0;background:transparent;color:var(--secondary);
+    text-align:right;cursor:pointer;padding:8px 0;font-size:13px;
+  }
+  .param-row select:focus-visible{outline:2px solid rgba(0,113,227,.35);outline-offset:3px;border-radius:8px}
+  .param-note{margin:11px 0 0;color:var(--tertiary);font-size:11px;line-height:1.55}
+  .actions{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:24px}
+  .run-button{
+    height:52px;border:0;border-radius:16px;background:linear-gradient(145deg,#252527,#050506);
+    color:#fff;font-size:15px;font-weight:650;letter-spacing:.01em;cursor:pointer;
+    box-shadow:0 12px 26px rgba(0,0,0,.18);transition:transform .2s ease,box-shadow .2s ease,opacity .2s ease;
+  }
+  .run-button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 16px 30px rgba(0,0,0,.22)}
+  .run-button:disabled{opacity:.34;cursor:not-allowed;box-shadow:none}
+  .reset-button{
+    min-width:78px;border:0;border-radius:16px;background:rgba(0,0,0,.055);
+    color:var(--secondary);font-size:13px;font-weight:600;cursor:pointer;transition:.2s ease;
+  }
+  .reset-button:hover{background:rgba(0,0,0,.085);color:var(--ink)}
+
+  .results{padding:34px 38px;min-height:740px;display:flex;flex-direction:column;overflow:hidden}
+  .results::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at 90% 2%,rgba(0,113,227,.09),transparent 28rem);
+  }
+  .results>*{position:relative;z-index:1}
+  .result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+  .result-head h2{font-size:24px;letter-spacing:-.035em;margin:7px 0 0;font-weight:680}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;
+    background:rgba(0,0,0,.045);color:var(--secondary);font-size:12px;white-space:nowrap;
+  }
+  .state-dot{width:6px;height:6px;border-radius:50%;background:#a1a1a6}
+  .state-dot.running,.state-dot.queued{background:#ff9f0a;animation:pulse 1.2s infinite}
+  .state-dot.done{background:#34c759}
+  .state-dot.error{background:#ff3b30}
+  @keyframes pulse{50%{opacity:.35}}
+
+  .empty-state,.progress-state{
+    flex:1;min-height:570px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  }
+  .scanner{
+    width:128px;height:128px;border-radius:50%;position:relative;margin-bottom:28px;
+    background:radial-gradient(circle at 35% 30%,#fff,#f0f0f3 54%,#dfe3ea);
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),0 24px 50px rgba(0,0,0,.11);
+    overflow:hidden;
+  }
+  .scanner::before,.scanner::after{content:"";position:absolute;border-radius:50%;inset:18px;border:1px solid rgba(0,113,227,.18)}
+  .scanner::after{inset:34px;background:radial-gradient(circle at 36% 30%,#4da2ff,#0071e3 58%,#004a9c);box-shadow:0 8px 20px rgba(0,113,227,.28)}
+  .scanner-line{position:absolute;z-index:2;left:16px;right:16px;height:2px;top:50%;
+    background:linear-gradient(90deg,transparent,#70b7ff,transparent);filter:drop-shadow(0 0 5px #42a0ff)}
+  .empty-state h3,.progress-state h3{font-size:24px;letter-spacing:-.035em;margin:0 0 8px;font-weight:650}
+  .empty-state p,.progress-state p{color:var(--secondary);max-width:410px;margin:0;font-size:14px;line-height:1.7}
+  .progress-state .scanner{animation:breathe 1.8s ease-in-out infinite}
+  .progress-state .scanner-line{animation:scan 1.55s ease-in-out infinite alternate}
+  @keyframes scan{from{top:22%}to{top:78%}}
+  @keyframes breathe{50%{transform:scale(1.025)}}
+  .progress-bar{width:240px;height:3px;border-radius:99px;background:rgba(0,0,0,.07);overflow:hidden;margin-top:26px}
+  .progress-bar span{display:block;width:42%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4da2ff,#0071e3);animation:slide 1.3s ease-in-out infinite}
+  @keyframes slide{from{transform:translateX(-110%)}to{transform:translateX(340%)}}
+
+  .error-box{
+    margin-top:18px;padding:13px 16px;border-radius:16px;background:rgba(255,59,48,.09);
+    color:#c4281f;font-size:13px;line-height:1.6;
+  }
+  #result{flex:1;display:flex;flex-direction:column;padding-top:34px}
+  .result-hero{display:flex;align-items:center;justify-content:space-between;gap:30px;min-height:225px}
+  .result-copy{min-width:0}
+  .result-copy .grade-label{color:var(--secondary);font-size:13px;font-weight:600;letter-spacing:.03em}
+  #badge{
+    margin:5px 0 10px;font-size:clamp(54px,7vw,82px);line-height:1.02;letter-spacing:-.055em;
+    font-weight:760;color:var(--level-color,#1d1d1f);
+  }
+  .result-line{margin:0;color:var(--secondary);font-size:14px;line-height:1.65;max-width:480px}
+  .preview-button{
+    margin-top:22px;height:46px;padding:0 18px;border:0;border-radius:14px;background:var(--blue);color:#fff;
+    display:inline-flex;align-items:center;gap:9px;font-size:14px;font-weight:650;cursor:pointer;
+    box-shadow:0 10px 24px rgba(0,113,227,.24);transition:transform .2s ease,background .2s ease;
+  }
+  .preview-button:hover{background:var(--blue-hover);transform:translateY(-2px)}
+  .preview-button svg{width:16px;height:16px}
+  .score-orbit{
+    --score-angle:0deg;--level-color:#0071e3;--orbit:#e5e5ea;
+    width:164px;height:164px;flex:none;border-radius:50%;padding:6px;position:relative;
+    background:conic-gradient(var(--level-color) var(--score-angle),var(--orbit) 0);
+    box-shadow:0 20px 48px rgba(0,0,0,.09);
+  }
+  .score-orbit::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff}
+  .score-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .score-inner strong{font-size:36px;line-height:1;letter-spacing:-.045em;font-weight:720;font-variant-numeric:tabular-nums}
+  .score-inner span{font-size:11px;color:var(--tertiary);margin-top:7px}
+  .metrics{
+    display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    padding:24px 0;margin-top:12px;
+  }
+  .metric{padding:0 24px;border-left:1px solid var(--line)}
+  .metric:first-child{padding-left:0;border-left:0}
+  .metric strong{display:block;font-size:30px;line-height:1.05;letter-spacing:-.04em;font-weight:680;font-variant-numeric:tabular-nums}
+  .metric span{display:block;margin-top:8px;color:var(--secondary);font-size:12px}
+  .zero-tip{margin:16px 0 0;color:#a86500;font-size:12px;line-height:1.6}
+  .directory{
+    margin-top:auto;padding-top:26px;
+  }
+  .directory-label{display:block;color:var(--secondary);font-size:12px;font-weight:600;margin-bottom:9px}
+  .directory-box{
+    display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:15px;
+    background:rgba(0,0,0,.045);
+  }
+  .directory-box code{
+    flex:1;min-width:0;font:12px/1.45 "SF Mono","Cascadia Code",Consolas,monospace;
+    color:var(--secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .copy-button{
+    flex:none;border:0;border-radius:10px;background:#fff;padding:8px 12px;color:var(--ink);
+    font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.06);
+  }
+  .copy-button:hover{background:var(--blue);color:#fff}
+
+  dialog{
+    width:min(960px,calc(100% - 36px));height:min(88vh,860px);padding:0;border:0;border-radius:28px;
+    background:#fff;color:var(--ink);box-shadow:0 40px 120px rgba(0,0,0,.28);overflow:hidden;
+  }
+  dialog::backdrop{background:rgba(20,20,22,.36);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .dialog-shell{height:100%;display:flex;flex-direction:column}
+  .dialog-head{
+    flex:none;display:flex;align-items:center;gap:16px;padding:20px 24px;
+    border-bottom:1px solid var(--line);background:rgba(255,255,255,.92);
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  }
+  .dialog-head h2{font-size:18px;letter-spacing:-.025em;margin:0;font-weight:680}
+  .dialog-subtitle{color:var(--tertiary);font-size:12px;margin-left:2px}
+  .dialog-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .dialog-actions a,.dialog-close{
+    border:0;border-radius:10px;padding:8px 12px;text-decoration:none;font-size:12px;font-weight:600;
+    background:rgba(0,0,0,.055);color:var(--ink);cursor:pointer;
+  }
+  .dialog-actions a:hover,.dialog-close:hover{background:rgba(0,0,0,.09)}
+  .dialog-body{flex:1;overflow:auto;padding:36px 48px 54px}
+  .report{max-width:760px;margin:0 auto;color:#29292b;font-size:14px;line-height:1.78}
+  .report h1{font-size:30px;line-height:1.15;letter-spacing:-.04em;margin:0 0 26px;font-weight:720}
+  .report h2{font-size:19px;line-height:1.3;letter-spacing:-.025em;margin:34px 0 13px;font-weight:680}
+  .report h3{font-size:15px;margin:22px 0 8px}
+  .report p{margin:8px 0;color:#49494d}
+  .report b{color:#1d1d1f;font-weight:650}
+  .report ul,.report ol{padding-left:22px;margin:8px 0 14px;color:#49494d}
+  .report li{margin:5px 0}
+  .report table{
+    width:100%;border-collapse:separate;border-spacing:0;margin:14px 0 20px;font-size:12px;line-height:1.55;
+    overflow:hidden;border:1px solid var(--line);border-radius:14px;
+  }
+  .report th{background:#f5f5f7;text-align:left;padding:9px 11px;color:var(--secondary);font-weight:650;border-bottom:1px solid var(--line)}
+  .report td{padding:9px 11px;border-bottom:1px solid rgba(0,0,0,.06);vertical-align:top;color:#4b4b50}
+  .report tr:last-child td{border-bottom:0}
+
+  @media(max-width:980px){
+    .workspace{grid-template-columns:1fr}
+    .controls{max-width:none}
+    .results{min-height:650px}
+  }
+  @media(max-width:640px){
+    .topbar{padding:0 18px}
+    .brand-sub{display:none}
+    .service{font-size:12px}
+    .workspace{width:min(100% - 24px,1320px);padding-top:18px;gap:14px}
+    .surface{border-radius:24px}
+    .controls,.results{padding:26px 22px}
+    .controls h1{font-size:32px}
+    .param-row select{width:180px}
+    #result{padding-top:24px}
+    .result-hero{align-items:flex-start;flex-direction:column-reverse;gap:22px}
+    .score-orbit{width:132px;height:132px}
+    .score-inner strong{font-size:30px}
+    .metrics{grid-template-columns:1fr;padding:4px 0}
+    .metric,.metric:first-child{padding:17px 0;border-left:0;border-bottom:1px solid var(--line)}
+    .metric:last-child{border-bottom:0}
+    .directory{padding-top:20px}
+    .dialog-subtitle{display:none}
+    .dialog-head{padding:16px}
+    .dialog-body{padding:28px 22px 42px}
+    .report table{display:block;overflow-x:auto;white-space:nowrap}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="white" stroke-width="1.5"/>
+        <path d="M8 10.5 12 8l4 2.5v4L12 17l-4-2.5v-4Z" fill="white" fill-opacity=".9"/>
+      </svg>
+    </div>
+    <span class="brand-name">带钢表面质检</span>
+    <span class="brand-sub">智能检测与报告生成</span>
+  </div>
+  <div class="service" title="服务状态">
+    <span class="service-dot" id="agentDot"></span>
+    <span id="agentState">正在连接服务</span>
+  </div>
+</header>
+
+<main class="workspace">
+  <section class="surface controls">
+    <span class="eyebrow">New inspection</span>
+    <h1>开始一次表面质检</h1>
+    <p class="intro">上传带钢表面图像，系统会自动识别缺陷、完成质量评定并生成质检报告。</p>
+
+    <div class="block-title">
+      <label>待检图像</label>
+      <span>点击选择或拖入</span>
+    </div>
+    <div id="drop" role="button" tabindex="0" aria-label="选择待检图像">
+      <div class="placeholder">
+        <div class="upload-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M5 14v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>
+          </svg>
+        </div>
+        <div class="upload-copy">选择一张表面图像</div>
+        <div class="upload-types">JPG · PNG · BMP</div>
+      </div>
+      <img id="preview" alt="待检图像预览">
+      <input id="file" type="file" accept=".jpg,.jpeg,.png,.bmp" hidden>
+    </div>
+    <div class="file-meta" id="meta">尚未选择图像</div>
+
+    <section class="sample-section" id="sampleSection">
+      <div class="block-title">
+        <label>快速示例</label>
+        <span>来自验证集</span>
+      </div>
+      <div class="samples" id="samples"></div>
+    </section>
+
+    <section class="parameters" aria-label="检测参数">
+      <div class="param-row">
+        <label for="channel">报告通道</label>
+        <select id="channel">
+          <option value="template">离线模板</option>
+          <option value="llm">DeepSeek 智能生成</option>
+        </select>
+      </div>
+      <div class="param-row">
+        <label for="mode">分析方式</label>
+        <select id="mode">
+          <option value="agent">智能体编排</option>
+          <option value="pipeline">标准流水线</option>
+        </select>
+      </div>
+      <div class="param-row">
+        <label for="conf">检测灵敏度</label>
+        <select id="conf">
+          <option value="0.25" selected>标准 · 0.25</option>
+          <option value="0.15">较高 · 0.15</option>
+          <option value="0.10">高 · 0.10</option>
+          <option value="0.05">最高 · 0.05</option>
+        </select>
+      </div>
+      <p class="param-note">建议使用标准灵敏度，保持与实验评测一致。仅在细小或低置信缺陷未被检出时下调。</p>
+    </section>
+
+    <div class="actions">
+      <button id="run" class="run-button" type="button" disabled>开始检测</button>
+      <button id="reset" class="reset-button" type="button">清空</button>
+    </div>
+  </section>
+
+  <section class="surface results">
+    <div class="result-head">
+      <div>
+        <span class="eyebrow">Inspection</span>
+        <h2>质检工作区</h2>
+      </div>
+      <div class="status-pill">
+        <span class="state-dot" id="stateSq"></span>
+        <span id="statusText">待机</span>
+      </div>
+    </div>
+
+    <div id="emptyState" class="empty-state">
+      <div class="scanner" aria-hidden="true">
+        <span class="scanner-line"></span>
+      </div>
+      <h3 id="emptyTitle">等待一张待检图像</h3>
+      <p id="emptyText">在左侧上传图片或选择示例。开始检测后，质量评定与报告预览会显示在这里。</p>
+    </div>
+
+    <div id="progressState" class="progress-state" hidden>
+      <div class="scanner" aria-hidden="true">
+        <span class="scanner-line"></span>
+      </div>
+      <h3>正在分析图像</h3>
+      <p id="progressDetail">正在准备检测环境</p>
+      <div class="progress-bar"><span></span></div>
+    </div>
+
+    <div id="errorBox" class="error-box" hidden></div>
+
+    <div id="result" hidden>
+      <div class="result-hero">
+        <div class="result-copy">
+          <span class="grade-label">综合质量评定</span>
+          <h3 id="badge">—</h3>
+          <p class="result-line" id="resultLine"></p>
+          <button id="openReport" class="preview-button" type="button">
+            在线预览质检报告
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M4 10h12M11 5l5 5-5 5"/>
+            </svg>
+          </button>
+        </div>
+        <div class="score-orbit" id="scoreOrbit">
+          <div class="score-inner">
+            <strong id="kScore">—</strong>
+            <span>风险得分</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><strong id="kCount">—</strong><span>检出缺陷</span></div>
+        <div class="metric"><strong id="kArea">—</strong><span>缺陷面积</span></div>
+        <div class="metric"><strong id="kEff">—</strong><span>参与定级</span></div>
+      </div>
+      <p class="zero-tip" id="zeroTip" hidden>未检出缺陷。如果图像中确有较浅的龟裂，可在左侧提高检测灵敏度后再试一次。</p>
+
+      <div class="directory">
+        <span class="directory-label">报告输出目录</span>
+        <div class="directory-box">
+          <code id="outdir"></code>
+          <button id="copyDir" class="copy-button" type="button">复制路径</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="reportDialog" aria-labelledby="reportDialogTitle">
+  <div class="dialog-shell">
+    <div class="dialog-head">
+      <h2 id="reportDialogTitle">质检报告</h2>
+      <span class="dialog-subtitle">在线预览</span>
+      <div class="dialog-actions">
+        <a id="reportDownload" href="#" target="_blank" rel="noopener">下载报告</a>
+        <button class="dialog-close" id="closeReport" type="button">关闭</button>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <article class="report" id="reportBox"></article>
+    </div>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const drop = $('#drop'), fileInput = $('#file'), preview = $('#preview');
+let currentId = null, pollTimer = null, selectedFile = null, selectedSample = null;
+
+const LEVEL_COLOR = {
+  '合格':'#248a3d',
+  '轻微':'#1685c8',
+  '一般':'#0071e3',
+  '严重':'#e07b00',
+  '判废':'#e0342c',
+  '待复核':'#6e6e73'
+};
+const TOOL_TEXT = {
+  detect_defects:'正在识别表面缺陷',
+  grade_defects:'正在评定质量等级',
+  render_report:'正在生成质检报告',
+  verify_report:'正在核验报告内容'
+};
+
+/* 初始化 */
+async function init(){
+  try{
+    const h = await fetch('/api/health').then(r=>r.json());
+    $('#agentDot').classList.toggle('on', !!h.agent_ready);
+    $('#agentState').textContent = h.agent_ready ? '智能服务已就绪' : '离线模板模式';
+    if(!h.agent_ready){ $('#mode').value = 'pipeline'; }
+  }catch(e){
+    $('#agentState').textContent = '服务未连接';
+  }
+
+  const samples = await fetch('/api/samples').then(r=>r.json()).catch(()=>[]);
+  const box = $('#samples');
+  samples.forEach(s=>{
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sample';
+    btn.textContent = s.zh || s.cls;
+    btn.title = s.file;
+    btn.onclick = ()=> selectSample(s, btn);
+    box.appendChild(btn);
+  });
+  if(!samples.length) $('#sampleSection').hidden = true;
+}
+
+function selectSample(s, btn){
+  selectedSample = s.file;
+  selectedFile = null;
+  preview.src = '/api/sample-image/' + encodeURIComponent(s.file);
+  drop.classList.add('has-img');
+  document.querySelectorAll('.sample').forEach(b=>b.classList.toggle('on', b === btn));
+  $('#meta').textContent = '快速示例 · ' + (btn.textContent || s.file);
+  $('#run').disabled = false;
+  showEmpty('图像已就绪', '参数确认后点击“开始检测”，系统将自动完成缺陷识别与质量评定。');
+  $('#statusText').textContent = '待检测';
+  $('#stateSq').className = 'state-dot';
+}
+
+/* 图像输入 */
+drop.onclick = ()=> fileInput.click();
+drop.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); } };
+fileInput.onchange = e=> setFile(e.target.files[0]);
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault(); drop.classList.add('hover');
+}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault(); drop.classList.remove('hover');
+}));
+drop.addEventListener('drop', e=>{
+  if(e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+});
+
+function setFile(file){
+  if(!file) return;
+  selectedFile = file;
+  selectedSample = null;
+  document.querySelectorAll('.sample').forEach(b=>b.classList.remove('on'));
+  if(preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+  preview.src = URL.createObjectURL(file);
+  drop.classList.add('has-img');
+  $('#meta').textContent = file.name + ' · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB';
+  $('#run').disabled = false;
+  showEmpty('图像已就绪', '参数确认后点击“开始检测”，系统将自动完成缺陷识别与质量评定。');
+  $('#statusText').textContent = '待检测';
+  $('#stateSq').className = 'state-dot';
+}
+
+/* 视图状态 */
+function showView(view){
+  $('#emptyState').hidden = view !== 'empty';
+  $('#progressState').hidden = view !== 'progress';
+  $('#result').hidden = view !== 'result';
+  $('#errorBox').hidden = view !== 'error';
+}
+function showEmpty(title, text){
+  if(title){ $('#emptyTitle').textContent = title; }
+  if(text){ $('#emptyText').textContent = text; }
+  showView('empty');
+}
+function showError(message){
+  $('#errorBox').textContent = message;
+  showView('error');
+}
+function setStatus(text, state=''){
+  $('#statusText').textContent = text;
+  $('#stateSq').className = 'state-dot ' + state;
+}
+
+/* 清空 */
+$('#reset').onclick = ()=>{
+  currentId = null;
+  selectedFile = null;
+  selectedSample = null;
+  clearInterval(pollTimer);
+  if(preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+  preview.removeAttribute('src');
+  drop.classList.remove('has-img');
+  fileInput.value = '';
+  document.querySelectorAll('.sample').forEach(b=>b.classList.remove('on'));
+  $('#meta').textContent = '尚未选择图像';
+  $('#run').disabled = true;
+  $('#outdir').textContent = '';
+  showEmpty('等待一张待检图像', '在左侧上传图片或选择示例。开始检测后，质量评定与报告预览会显示在这里。');
+  setStatus('待机');
+  if($('#reportDialog').open) $('#reportDialog').close();
+};
+
+/* 发起检测 */
+$('#run').onclick = async ()=>{
+  if(!selectedFile && !selectedSample) return;
+  clearInterval(pollTimer);
+  $('#run').disabled = true;
+  showView('progress');
+  $('#progressDetail').textContent = '正在准备图像';
+  setStatus('分析中', 'running');
+
+  try{
+    let response;
+    if(selectedSample){
+      response = await fetch('/api/analyze-sample',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          file:selectedSample,
+          channel:$('#channel').value,
+          mode:$('#mode').value,
+          conf:parseFloat($('#conf').value)
+        })
+      });
+    }else{
+      const form = new FormData();
+      form.append('file', selectedFile);
+      form.append('channel', $('#channel').value);
+      form.append('mode', $('#mode').value);
+      form.append('conf', $('#conf').value);
+      response = await fetch('/api/analyze',{method:'POST',body:form});
+    }
+    if(!response.ok){
+      const data = await response.json().catch(()=>({}));
+      throw new Error(data.detail || response.statusText || '请求失败');
+    }
+    const data = await response.json();
+    currentId = data.id;
+    poll();
+    pollTimer = setInterval(poll, 650);
+  }catch(e){
+    $('#run').disabled = false;
+    setStatus('提交失败', 'error');
+    showError('无法开始检测：' + e.message);
+  }
+};
+
+/* 轮询 */
+async function poll(){
+  if(!currentId) return;
+  let state;
+  try{
+    const response = await fetch('/api/session/' + currentId);
+    if(!response.ok) throw new Error('会话状态读取失败');
+    state = await response.json();
+  }catch(e){
+    setStatus('连接中断', 'error');
+    showError(e.message);
+    clearInterval(pollTimer);
+    $('#run').disabled = false;
+    return;
+  }
+
+  if(state.status === 'queued'){
+    $('#progressDetail').textContent = '图像已进入检测队列';
+    setStatus('等待中', 'queued');
+  }else if(state.status === 'running'){
+    $('#progressDetail').textContent = progressText(state.events || []);
+    setStatus('分析中', 'running');
+  }else if(state.status === 'done'){
+    clearInterval(pollTimer);
+    renderResult(state);
+    showView('result');
+    setStatus('检测完成', 'done');
+    $('#run').disabled = false;
+  }else if(state.status === 'error'){
+    clearInterval(pollTimer);
+    $('#run').disabled = false;
+    setStatus('检测失败', 'error');
+    showError(state.error || '检测过程中发生错误');
+  }
+}
+
+function progressText(events){
+  let text = '正在分析图像内容';
+  events.forEach(e=>{
+    if(e.kind === 'fallback') text = '正在切换至稳定分析模式';
+    if(e.kind === 'tool' && TOOL_TEXT[e.name]) text = TOOL_TEXT[e.name];
+  });
+  return text;
+}
+
+/* 结果 */
+function renderResult(state){
+  const g = state.grading, f = state.facts;
+  const color = LEVEL_COLOR[g.level.label] || '#0071e3';
+  const lowCount = (g.low_conf_ids || []).length;
+  $('#result').style.setProperty('--level-color', color);
+  $('#badge').textContent = g.level.label;
+  $('#kScore').textContent = Number(g.score).toFixed(1);
+  $('#kCount').textContent = f.total_count + ' 处';
+  $('#kArea').textContent = (f.total_area_ratio * 100).toFixed(2) + '%';
+  $('#kEff').textContent = g.effective_count + ' 处';
+  $('#resultLine').textContent = lowCount
+    ? '已识别主要缺陷并完成质量评定，其中 ' + lowCount + ' 处低置信结果建议人工复核。'
+    : '已识别图像中的主要缺陷并完成质量评定。';
+  $('#zeroTip').hidden = f.total_count !== 0;
+  $('#outdir').textContent = state.output_dir || '';
+  $('#reportDownload').href = '/api/session/' + state.id + '/report.md';
+
+  const orbit = $('#scoreOrbit');
+  const angle = Math.min(Math.max(Number(g.score) / 12, 0), 1) * 360;
+  orbit.style.setProperty('--score-angle', angle + 'deg');
+  orbit.style.setProperty('--level-color', color);
+
+  const reportBox = $('#reportBox');
+  reportBox.innerHTML = state.report ? markdown(state.report) : '<p>报告尚未生成</p>';
+  prepareReportPreview(reportBox);
+}
+
+$('#openReport').onclick = ()=>{
+  const dialog = $('#reportDialog');
+  if($('#reportBox').textContent.trim()) dialog.showModal();
+};
+$('#closeReport').onclick = ()=> $('#reportDialog').close();
+$('#reportDialog').addEventListener('click', e=>{
+  if(e.target === $('#reportDialog')) $('#reportDialog').close();
+});
+
+/* 复制输出目录 */
+$('#copyDir').onclick = async ()=>{
+  const text = $('#outdir').textContent || '';
+  const button = $('#copyDir');
+  try{
+    await navigator.clipboard.writeText(text);
+    button.textContent = '已复制';
+    setTimeout(()=>{ button.textContent = '复制路径'; }, 1400);
+  }catch(e){
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+    button.textContent = '已复制';
+    setTimeout(()=>{ button.textContent = '复制路径'; }, 1400);
+  }
+};
+
+/* 在线报告：隐藏“定级依据”并顺延可见章节编号 */
+function prepareReportPreview(root){
+  let hidden = false;
+  [...root.querySelectorAll('h2')].forEach(heading=>{
+    if(!heading.textContent.includes('定级依据')) return;
+    hidden = true;
+    let node = heading.nextElementSibling;
+    heading.remove();
+    while(node && node.tagName !== 'H2'){
+      const next = node.nextElementSibling;
+      node.remove();
+      node = next;
+    }
+  });
+  if(hidden){
+    root.querySelectorAll('h2').forEach(heading=>{
+      if(heading.textContent.includes('三、')) heading.textContent = heading.textContent.replace('三、','二、');
+      else if(heading.textContent.includes('四、')) heading.textContent = heading.textContent.replace('四、','三、');
+    });
+  }
+}
+
+/* Markdown 渲染 */
+function markdown(source){
+  const lines = String(source || '').split(/\r?\n/);
+  let html = '', i = 0, inList = false;
+  const inline = text => escapeHtml(text).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  const closeList = ()=>{ if(inList){ html += '</ul>'; inList = false; } };
+
+  while(i < lines.length){
+    const line = lines[i];
+    if(/^\s*\|/.test(line)){
+      closeList();
+      const rows = [];
+      while(i < lines.length && /^\s*\|/.test(lines[i])){ rows.push(lines[i]); i++; }
+      const cells = row => row.trim().replace(/^\||\|$/g,'').split('|').map(cell=>cell.trim());
+      const head = cells(rows[0]);
+      const body = rows.slice(1).filter(row=>!/^\s*\|?\s*:?-{2,}/.test(row)).map(cells);
+      html += '<table><thead><tr>' + head.map(cell=>`<th>${inline(cell)}</th>`).join('') + '</tr></thead><tbody>';
+      body.forEach(row=>{ html += '<tr>' + row.map(cell=>`<td>${inline(cell)}</td>`).join('') + '</tr>'; });
+      html += '</tbody></table>';
+      continue;
+    }
+    if(/^\s*[-*] /.test(line) || /^\s*\d+\. /.test(line)){
+      if(!inList){ html += '<ul>'; inList = true; }
+      const text = line.replace(/^\s*[-*] /,'').replace(/^\s*\d+\. /,'');
+      html += `<li>${inline(text)}</li>`;
+      i++;
+      continue;
+    }
+    closeList();
+    if(/^### /.test(line)) html += `<h3>${inline(line.slice(4))}</h3>`;
+    else if(/^## /.test(line)) html += `<h2>${inline(line.slice(3))}</h2>`;
+    else if(/^# /.test(line)) html += `<h1>${inline(line.slice(2))}</h1>`;
+    else if(line.trim()) html += `<p>${inline(line)}</p>`;
+    i++;
+  }
+  closeList();
+  return html;
+}
+function escapeHtml(text){
+  return (text || '').replace(/[&<>"]/g, char => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'
+  }[char]));
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# 全局配置：路径与检测/报告参数
+# 说明：本项目所有路径均使用绝对路径，避免在不同工作目录下启动时找不到模型。
+
+paths:
+  # 所有相对路径均以 agent/ 根目录为基准解析。
+  weights: "models/best.pt"
+  val_images: "data/val"
+  out: "results"
+
+detector:
+  conf: 0.25        # 低于此值不输出，保证召回
+  iou: 0.50
+  imgsz: 320
+  device: 0         # 0=GPU, "cpu"=CPU
+  max_det: 30
+
+report:
+  provider: template   # template（基线）| llm（实验组）
+  line_name: "NEU-DET 热轧带钢表面"
+
+llm:
+  # 预留接口：目前默认不启用，填好 key 后把 report.provider 改成 llm 即可
+  backend: openai_compatible   # openai_compatible | ollama
+  base_url: "https://api.deepseek.com/v1"
+  model: "deepseek-chat"
+  api_key_env: "DEEPSEEK_API_KEY"
+  temperature: 0.2
+  timeout: 60

@@ -1,0 +1,70 @@
+# 质检判定规则表（结构化、可代码执行）
+# 设计原则：等级与处置在此表内闭环，大模型只负责把结论写成通顺的话，不得改数、不得越权给建议。
+
+version: 1
+
+# 六类缺陷的基础风险权重（1=外观轻微，3=影响性能）
+classes:
+  crazing:
+    zh: 龟裂
+    risk: 3
+  inclusion:
+    zh: 夹杂
+    risk: 3
+  patches:
+    zh: 斑块
+    risk: 2
+  pitted_surface:
+    zh: 点蚀
+    risk: 2
+  rolled-in_scale:
+    zh: 压入氧化皮
+    risk: 3
+  scratches:
+    zh: 划痕
+    risk: 1
+
+# 面积占比分档（单处缺陷 bbox 并集面积 / 整图面积）
+area_buckets:
+  - {id: T1, max: 0.01, label: 微小, factor: 1}
+  - {id: T2, max: 0.05, label: 小面积, factor: 2}
+  - {id: T3, max: 0.15, label: 中面积, factor: 3}
+  - {id: T4, max: 1.01, label: 大面积, factor: 4}
+
+grading:
+  # 单处得分 = risk × factor；整图得分 = 最高单处得分 + 0.5×(有效缺陷数-1)，加成上限 2
+  count_boost_per_extra: 0.5
+  count_boost_max: 2.0
+  # 置信度低于该值的检测只提示复核，不参与定级
+  review_below_conf: 0.50
+  levels:
+    # 阈值按 60 张抽样的得分分布标定：0=合格；3~4=轻微；4.5~7=一般；7.5~10=严重；>10=判废
+    - {code: 0, label: 合格, max_score: 0}
+    - {code: 1, label: 轻微, max_score: 4}
+    - {code: 2, label: 一般, max_score: 7}
+    - {code: 3, label: 严重, max_score: 10}
+    - {code: 4, label: 判废, max_score: 99}
+
+# 处置建议白名单：模板与 LLM 都只能从这里选，避免“建议越权”
+actions:
+  default:
+    1: 记录缺陷位置并纳入批次趋势统计，无需停线处理。
+    2: 提高该批次抽检比例，标记待人工复核。
+    3: 隔离该批次，安排人工复检并登记缺陷位置。
+    4: 判定该批次不合格，隔离整批并上报工艺部门。
+  by_class:
+    crazing:
+      2: 检查轧辊表面状态与张力控制，排查裂纹源。
+      3: 停机检查轧辊与冷却制度，隔离该卷并追溯生产班次。
+    inclusion:
+      2: 核查炼钢环节夹杂物水平与连铸工艺参数。
+      3: 隔离该批次并追溯炉号，通知炼钢工序复查。
+    rolled-in_scale:
+      2: 检查除鳞压力与轧制温度，清理氧化皮残留。
+      3: 停机检查除鳞系统，隔离该批次并追溯加热炉段。
+    pitted_surface:
+      2: 检查轧辊锈蚀与乳化液状态，安排辊面打磨。
+    patches:
+      2: 核查轧制润滑与来料表面清洁度。
+    scratches:
+      2: 检查导卫与输送辊道接触面，避免继续擦伤。
