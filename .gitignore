@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Generated files
+data/
+results/
+logs/
+tmp/
+cache/
+runs/
+
+# IDE
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
